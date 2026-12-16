@@ -8,6 +8,7 @@ import WatchPanel from "@/components/WatchPanel";
 import PodcastPlayer from "@/components/PodcastPlayer";
 import TabbedSection from "@/components/TabbedSection";
 import SideListTabs from "@/components/SideListTabs";
+import FeatureSplitSection from "@/components/FeatureSplitSection";
 import { OverlayCard, ListRow, PostItem } from "@/components/PostCards";
 import { getPosts, getAllCategories, featuredImage, postPath, primaryCategory, formatDate, stripHtml, authorName, authorAvatar, authorSlug, WPPost, WPCategory } from "@/lib/wordpress";
 import { getVideos, getShorts } from "@/lib/youtube";
@@ -232,19 +233,23 @@ function cardRow(section: PostsSection, lg: string, sm = "sm:grid-cols-2"): { bo
 async function Posts({ section }: { section: PostsSection }) {
   const categories = await categoriesById();
   const href = section.href || (section.categoryIds[0] && categories.get(section.categoryIds[0]) ? `/category/${categories.get(section.categoryIds[0])!.slug}` : "");
-  const withTabs = section.style === "tabbed" || section.style === "compact_tabs";
+  const split = section.style === "feature_split";
+  const withTabs = section.style === "tabbed" || section.style === "compact_tabs" || split;
   const [posts, tabPosts] = await Promise.all([
     sourcePosts(section.count, section.categoryIds, section.tagId),
-    withTabs ? Promise.all(section.tabs.map((tab) => sourcePosts(section.style === "tabbed" ? section.count : Math.max(section.count, 5), [tab.categoryId]))) : Promise.resolve([] as WPPost[][]),
+    withTabs ? Promise.all(section.tabs.map((tab) => sourcePosts(section.style === "compact_tabs" ? Math.max(section.count, 5) : section.count, [tab.categoryId]))) : Promise.resolve([] as WPPost[][]),
   ]);
 
   if (withTabs) {
+    // the split section's big card wants the full-size picture; its small rows the thumbnail
+    const items = (list: WPPost[]) => list.map((p, i) => toItem(p, split && i > 0));
     // drop tabs with nothing behind them rather than rendering an empty grid
     const tabs = [
-      { label: "All", href, items: posts.map((p) => toItem(p)) },
-      ...section.tabs.map((tab, n) => ({ label: tab.label, href: categories.get(tab.categoryId) ? `/category/${categories.get(tab.categoryId)!.slug}` : href, items: tabPosts[n].map((p) => toItem(p)) })),
+      { label: "All", href, items: items(posts) },
+      ...section.tabs.map((tab, n) => ({ label: tab.label, href: categories.get(tab.categoryId) ? `/category/${categories.get(tab.categoryId)!.slug}` : href, items: items(tabPosts[n]) })),
     ].filter((t) => t.items.length > 0);
     if (!tabs.length) return null;
+    if (split) return <FeatureSplitSection title={section.title} tabs={tabs} rows={Math.max(1, section.count - 1)} linkLabel={section.linkLabel} />;
     return section.style === "tabbed" ? <TabbedSection title={section.title} tabs={tabs} linkLabel={section.linkLabel} /> : <SideListTabs title={section.title} tabs={tabs} rows={section.count} linkLabel={section.linkLabel} />;
   }
   if (!posts.length) return null;

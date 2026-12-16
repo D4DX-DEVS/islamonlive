@@ -191,7 +191,7 @@ export default function PodcastPlayer({ episodes, listHeight = 480, perPage = 20
         onClick={() => play(i)}
         className={`group flex w-full items-center gap-3 px-2 text-left text-sm ${
           dark
-            ? `rounded-md py-2 hover:bg-white/10 sm:py-2.5 ${i === idx ? "text-[#1db954]" : "text-zinc-200"}`
+            ? `rounded-md py-1.5 hover:bg-white/10 sm:py-2 ${i === idx ? "text-[#1db954]" : "text-zinc-200"}`
             : `rounded-xl py-2.5 transition hover:bg-zinc-100 ${i === idx ? "bg-purple-50 text-purple-900" : "text-zinc-800"}`
         }`}
       >
@@ -211,15 +211,15 @@ export default function PodcastPlayer({ episodes, listHeight = 480, perPage = 20
     ));
 
   const pagerBtn = (dark: boolean) =>
-    `rounded-full border px-4 py-1.5 font-semibold disabled:opacity-30 ${
+    `rounded-full border px-4 font-semibold disabled:opacity-30 ${
       dark
-        ? "border-zinc-700 hover:border-white hover:text-white disabled:hover:border-zinc-700"
-        : "border-zinc-300 hover:border-purple-700 hover:text-purple-800 disabled:hover:border-zinc-300"
+        ? "py-1 border-zinc-700 hover:border-white hover:text-white disabled:hover:border-zinc-700"
+        : "py-1.5 border-zinc-300 hover:border-purple-700 hover:text-purple-800 disabled:hover:border-zinc-300"
     }`;
 
   const pager = (dark: boolean) =>
     filtered.length > perPage ? (
-      <div className={`mt-3 flex items-center justify-center gap-4 text-sm ${dark ? "text-zinc-300" : "text-zinc-600"}`}>
+      <div className={`flex items-center justify-center gap-4 text-sm ${dark ? "mt-2 text-zinc-300" : "mt-3 text-zinc-600"}`}>
         <button onClick={() => setPage(page - 1)} disabled={page === 0} className={pagerBtn(dark)}>
           ← Prev
         </button>
@@ -375,20 +375,20 @@ export default function PodcastPlayer({ episodes, listHeight = 480, perPage = 20
       {audio}
 
       {/* gradient header: artwork + now playing */}
-      <div className="shrink-0 bg-[#121212] bg-gradient-to-b from-purple-800 via-purple-950/80 to-[#121212] p-4 sm:p-6">
-        <div className="flex items-end gap-3 sm:gap-5">
-          <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-zinc-800 shadow-2xl sm:h-36 sm:w-36">
-            {artwork("144px")}
+      <div className="shrink-0 bg-[#121212] bg-gradient-to-b from-purple-800 via-purple-950/80 to-[#121212] p-3 sm:p-4">
+        <div className="flex items-end gap-3 sm:gap-4">
+          <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-zinc-800 shadow-2xl sm:h-24 sm:w-24">
+            {artwork("96px")}
           </div>
           <div className="min-w-0 flex-1">
             <p className="pill text-[10px] font-semibold uppercase tracking-widest text-purple-200">Podcast · Episode {idx + 1}</p>
-            <h3 className="mt-1 line-clamp-2 text-base font-extrabold leading-snug sm:line-clamp-3 sm:text-2xl">{ep.topic}</h3>
+            <h3 className="mt-1 line-clamp-2 text-base font-extrabold leading-snug sm:text-xl">{ep.topic}</h3>
             <p className="mt-1 truncate text-xs text-purple-200/80">{ep.speaker ? `${ep.speaker} · ` : ""}Islam Onlive · {episodes.length} episodes</p>
           </div>
         </div>
 
         {/* progress */}
-        <div className="mt-3 flex items-center gap-3 text-[11px] text-zinc-300 sm:mt-5">
+        <div className="mt-2 flex items-center gap-3 text-[11px] text-zinc-300 sm:mt-3">
           <span className="w-10">{fmt(time)}</span>
           <input
             type="range" min={0} max={duration || 0} step={1} value={time}
@@ -399,16 +399,16 @@ export default function PodcastPlayer({ episodes, listHeight = 480, perPage = 20
         </div>
 
         {/* transport — rate/Spotify pinned to the edges so the play cluster stays dead centre */}
-        <div className="relative mt-2 flex items-center justify-center gap-3 sm:mt-3 sm:gap-5">
+        <div className="relative mt-1.5 flex items-center justify-center gap-3 sm:mt-2 sm:gap-5">
           <button aria-label="Playback speed" onClick={cycleRate} className="absolute left-0 w-10 rounded-full border border-zinc-600 px-2 py-1 text-xs text-zinc-300 hover:border-white hover:text-white">{rate}x</button>
           <button aria-label="Previous" onClick={() => idx > 0 && play(idx - 1)} className="text-xl text-zinc-300 hover:text-white">⏮</button>
           <button aria-label="Back 10s" onClick={() => skip(-10)} className="text-xs text-zinc-300 hover:text-white">-10s</button>
           <button
             aria-label={playing ? "Pause" : "Play"}
             onClick={() => play(idx)}
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#1db954] text-black shadow-lg transition hover:scale-105 sm:h-14 sm:w-14"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#1db954] text-black shadow-lg transition hover:scale-105 sm:h-12 sm:w-12"
           >
-            <PlayPauseIcon paused={!playing} className="h-5 w-5 sm:h-6 sm:w-6" />
+            <PlayPauseIcon paused={!playing} className="h-5 w-5" />
           </button>
           <button aria-label="Forward 30s" onClick={() => skip(30)} className="text-xs text-zinc-300 hover:text-white">+30s</button>
           <button aria-label="Next" onClick={() => idx < episodes.length - 1 && play(idx + 1)} className="text-xl text-zinc-300 hover:text-white">⏭</button>
@@ -422,10 +422,10 @@ export default function PodcastPlayer({ episodes, listHeight = 480, perPage = 20
       </div>
 
       {/* search + track list */}
-      <div className={`p-3 sm:p-5 ${fill ? "lg:flex lg:min-h-0 lg:flex-1 lg:flex-col" : ""}`}>
+      <div className={`p-3 sm:p-4 ${fill ? "lg:flex lg:min-h-0 lg:flex-1 lg:flex-col" : ""}`}>
         <input
           type="search" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} placeholder="Search episodes"
-          className="w-full shrink-0 rounded-full border border-zinc-700 bg-zinc-900 px-4 py-1.5 text-sm text-white outline-none placeholder:text-zinc-500 focus:border-[#1db954] sm:py-2"
+          className="w-full shrink-0 rounded-full border border-zinc-700 bg-zinc-900 px-4 py-1.5 text-sm text-white outline-none placeholder:text-zinc-500 focus:border-[#1db954]"
         />
         <div
           className={`mt-2 overflow-y-auto ${fill ? "max-h-[320px] lg:max-h-none lg:min-h-0 lg:flex-1" : ""} ${boxed ? "max-h-[264px] sm:max-h-[var(--list-h)]" : ""}`}

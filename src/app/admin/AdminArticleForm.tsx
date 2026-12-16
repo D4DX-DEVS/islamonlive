@@ -14,6 +14,8 @@ import { cardClass, inputClass, Skeleton, stripHtml, type Author, type Category 
 import ConfirmDialog from "./ConfirmDialog";
 import ImageEditor, { canEditImage } from "./ImageEditor";
 import { articleConfirmation } from "./article-confirm";
+import CategoryTree from "./CategoryTree";
+import { categoryKey } from "./category-tree";
 
 type PostDetail = {
   title?: { raw?: string; rendered?: string };
@@ -36,9 +38,9 @@ type FeaturedVideoInfo = { available: boolean; source: "" | "self" | "embed"; em
 const noSeo: SeoFields = { focusKeyword: "", title: "", description: "" };
 
 /** The fields that make an article different from when it was opened (the body is tracked by typing, see `typed`). */
-type Snapshot = { title: string; slug: string; excerpt: string; status: string; visibility: string; publishDate: string; publishTime: string; author: string; category: string; tags: string[]; image: string | null; imageAlt: string; removeImage: boolean; seo: SeoFields; video: string; audio: string };
+type Snapshot = { title: string; slug: string; excerpt: string; status: string; visibility: string; publishDate: string; publishTime: string; author: string; categories: string; tags: string[]; image: string | null; imageAlt: string; removeImage: boolean; seo: SeoFields; video: string; audio: string };
 const snapshot = (fields: Snapshot) => JSON.stringify(fields);
-const emptySnapshot = (): string => snapshot({ title: "", slug: "", excerpt: "", status: "draft", visibility: "public", publishDate: "", publishTime: "", author: "", category: "", tags: [], image: null, imageAlt: "", removeImage: false, seo: noSeo, video: videoKey(noVideo), audio: "|" });
+const emptySnapshot = (): string => snapshot({ title: "", slug: "", excerpt: "", status: "draft", visibility: "public", publishDate: "", publishTime: "", author: "", categories: "", tags: [], image: null, imageAlt: "", removeImage: false, seo: noSeo, video: videoKey(noVideo), audio: "|" });
 const whenFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const metaText = (meta: Record<string, unknown> | undefined, key: string) => (typeof meta?.[key] === "string" ? meta[key] as string : "");
 
@@ -204,9 +206,8 @@ export default function NewArticle({ authors, categories, taxonomiesLoading, edi
   const [publishTime, setPublishTime] = useState("");
   const [dateTouched, setDateTouched] = useState(false);
   const [author, setAuthor] = useState("");
-  const [category, setCategory] = useState("");
-  const [initialCategory, setInitialCategory] = useState("");
-  const [existingCategoryIds, setExistingCategoryIds] = useState<number[]>([]);
+  // every category the article is in, in the order they were ticked
+  const [categoryIds, setCategoryIds] = useState<number[]>([]);
   const [newCategory, setNewCategory] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [initialTags, setInitialTags] = useState<string[]>([]);
@@ -260,9 +261,7 @@ export default function NewArticle({ authors, categories, taxonomiesLoading, edi
       setVisibility(stored === "private" ? "private" : "public");
       if (["publish", "future", "private"].includes(stored) && item.date) { setPublishDate(item.date.slice(0, 10)); setPublishTime(item.date.slice(11, 16)); }
       setAuthor(item.author ? String(item.author) : "");
-      setCategory(item.categories?.[0] ? String(item.categories[0]) : "");
-      setInitialCategory(item.categories?.[0] ? String(item.categories[0]) : "");
-      setExistingCategoryIds(item.categories || []);
+      setCategoryIds(item.categories || []);
       const loadedTags = Array.isArray(body.tags) ? body.tags as string[] : [];
       setTags(loadedTags); setInitialTags(loadedTags);
       const media = item._embedded?.["wp:featuredmedia"]?.[0];
@@ -286,7 +285,7 @@ export default function NewArticle({ authors, categories, taxonomiesLoading, edi
         status: publishOnOpen || stored === "private" || stored === "future" ? "publish" : ["draft", "pending", "publish"].includes(stored) ? stored : "draft",
         visibility: stored === "private" ? "private" : "public",
         publishDate: ["publish", "future", "private"].includes(stored) && item.date ? item.date.slice(0, 10) : "", publishTime: ["publish", "future", "private"].includes(stored) && item.date ? item.date.slice(11, 16) : "",
-        author: item.author ? String(item.author) : "", category: item.categories?.[0] ? String(item.categories[0]) : "", tags: loadedTags,
+        author: item.author ? String(item.author) : "", categories: categoryKey(item.categories || []), tags: loadedTags,
         image: null, imageAlt: media?.alt_text || "", removeImage: false, seo: loadedSeo, video: videoKey(choice), audio: `${loadedAudio}|${loadedAudioFile}`,
       }));
       setLoadingPost(false);
@@ -295,7 +294,6 @@ export default function NewArticle({ authors, categories, taxonomiesLoading, edi
   }, [editId, publishOnOpen]);
 
   const authorOptions = authors.map((item) => ({ value: String(item.id), label: item.name, searchText: item.slug }));
-  const categoryOptions = categories.map((item) => ({ value: String(item.id), label: stripHtml(item.name), searchText: String(item.count) }));
 
   async function createCategory() {
     if (!newCategory.trim()) return;
@@ -303,7 +301,7 @@ export default function NewArticle({ authors, categories, taxonomiesLoading, edi
     const response = await fetch("/api/admin/categories/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: newCategory.trim() }) });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) setMessage(body.error || "Could not create category");
-    else { await onCategoryCreated(); setCategory(String(body.item.id)); setNewCategory(""); setMessage("Category created and selected."); }
+    else { await onCategoryCreated(); setCategoryIds((current) => current.includes(Number(body.item.id)) ? current : [...current, Number(body.item.id)]); setNewCategory(""); setMessage("Category created and selected."); }
     setCreatingCategory(false);
   }
 
@@ -317,7 +315,7 @@ export default function NewArticle({ authors, categories, taxonomiesLoading, edi
   }
 
   const scheduled = status === "publish" && visibility === "public" && Boolean(publishDate) && new Date(`${publishDate}T${publishTime || "00:00"}`).getTime() > openedAt;
-  const dirty = typed || snapshot({ title, slug, excerpt, status, visibility, publishDate, publishTime, author, category, tags, image: image ? `${image.name}:${image.size}` : null, imageAlt, removeImage: removeExistingImage, seo, video: videoKey(video), audio: `${audio.trim()}|${audioFile?.url ?? ""}` }) !== baseline;
+  const dirty = typed || snapshot({ title, slug, excerpt, status, visibility, publishDate, publishTime, author, categories: categoryKey(categoryIds), tags, image: image ? `${image.name}:${image.size}` : null, imageAlt, removeImage: removeExistingImage, seo, video: videoKey(video), audio: `${audio.trim()}|${audioFile?.url ?? ""}` }) !== baseline;
   useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
   // closing the tab with unsaved changes asks first
@@ -350,9 +348,8 @@ export default function NewArticle({ authors, categories, taxonomiesLoading, edi
     form.set("status", status === "publish" && visibility === "private" ? "private" : status);
     if (dateTouched) form.set("date", `${publishDate}T${publishTime || "00:00"}:00`);
     if (author) form.set("author", author);
-    const selectedCategory = category ? Number(category) : 0;
-    const preservedCategories = existingCategoryIds.filter((id) => String(id) !== initialCategory && id !== selectedCategory);
-    form.set("categories", JSON.stringify(selectedCategory ? [selectedCategory, ...preservedCategories] : preservedCategories));
+    // all the ticked categories; none ticked, the server files the article under its default category
+    form.set("categories", JSON.stringify(categoryIds));
     if (editing ? tags.join("\n") !== initialTags.join("\n") : tags.length) form.set("tags", JSON.stringify(tags));
     if (image) form.set("featuredImage", image);
     form.set("featuredImageAlt", imageAlt);
@@ -402,14 +399,12 @@ export default function NewArticle({ authors, categories, taxonomiesLoading, edi
         <div className={`${cardClass} space-y-5`}>
           <label className="block"><FieldLabel required>Title</FieldLabel><input className={`${inputClass} mt-2`} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Enter a clear and descriptive title for your article…" required /></label>
           <label className="block"><FieldLabel>Slug</FieldLabel><p className="mt-1 text-xs text-slate-500">Leave blank to generate it from the title. Changing it changes the article URL.</p><input className={`${inputClass} mt-2`} value={slug} onChange={(event) => setSlug(event.target.value)} placeholder="article-url-slug" /></label>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <SearchableSelect label="Author" icon="user" value={author} options={authorOptions} placeholder="Choose author" onChange={setAuthor} loading={taxonomiesLoading} />
-            <div>
-              <SearchableSelect label="Category" icon="folder" value={category} options={categoryOptions} placeholder="Choose category" onChange={setCategory} loading={taxonomiesLoading} />
-              <div className="mt-2 flex gap-2">
-                <input className={inputClass} aria-label="New category name" placeholder="Or create new category" value={newCategory} onChange={(event) => setNewCategory(event.target.value)} />
-                <button type="button" onClick={() => void createCategory()} disabled={creatingCategory || taxonomiesLoading || !newCategory.trim()} className="min-h-11 shrink-0 rounded-xl border border-violet-300 bg-white px-4 text-sm font-semibold text-violet-700 transition hover:bg-violet-50 disabled:border-slate-200 disabled:text-slate-400 disabled:hover:bg-white">{creatingCategory ? "…" : "Create"}</button>
-              </div>
+          <SearchableSelect label="Author" icon="user" value={author} options={authorOptions} placeholder="Choose author" onChange={setAuthor} loading={taxonomiesLoading} />
+          <div>
+            <CategoryTree categories={categories} value={categoryIds} onChange={setCategoryIds} loading={taxonomiesLoading} />
+            <div className="mt-2 flex gap-2">
+              <input className={inputClass} aria-label="New category name" placeholder="Or create new category" value={newCategory} onChange={(event) => setNewCategory(event.target.value)} />
+              <button type="button" onClick={() => void createCategory()} disabled={creatingCategory || taxonomiesLoading || !newCategory.trim()} className="min-h-11 shrink-0 rounded-xl border border-violet-300 bg-white px-4 text-sm font-semibold text-violet-700 transition hover:bg-violet-50 disabled:border-slate-200 disabled:text-slate-400 disabled:hover:bg-white">{creatingCategory ? "…" : "Create"}</button>
             </div>
           </div>
           <label className="block"><FieldLabel>Excerpt</FieldLabel>
@@ -422,7 +417,7 @@ export default function NewArticle({ authors, categories, taxonomiesLoading, edi
           <HtmlEditor label="Content" required value={content} onChange={setContent} minHeight="min-h-56 sm:min-h-72" />
           <TagInput tags={tags} onChange={setTags} />
         </div>
-        <SeoCard values={seo} ideas={keywordIdeas(title, tags, stripHtml(categories.find((item) => String(item.id) === category)?.name ?? ""))} onChange={(patch) => setSeo((current) => ({ ...current, ...patch }))} />
+        <SeoCard values={seo} ideas={keywordIdeas(title, tags, stripHtml(categories.find((item) => item.id === categoryIds[0])?.name ?? ""))} onChange={(patch) => setSeo((current) => ({ ...current, ...patch }))} />
         </div>
 
         <div className="space-y-5">

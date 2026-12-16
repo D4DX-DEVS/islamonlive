@@ -28,6 +28,7 @@ const GROUPS: { title: string; presets: Preset[] }[] = [
       { key: "tabbed", label: "Tabbed list", hint: "Big card, list and topic tabs", thumb: "tabbed", make: posts("tabbed", "main", "New section", 5) },
       { key: "featured", label: "Featured list", hint: "One big card over a list — sidebar", thumb: "featured", make: posts("featured_list", "side", "New section", 5) },
       { key: "topics", label: "Topic list", hint: "Compact list with a topic menu — sidebar", thumb: "topics", make: posts("compact_tabs", "side", "New section", 4) },
+      { key: "split", label: "Big card + list", hint: "Wide: one big card, four small rows, topic filters", thumb: "tabbed", make: posts("feature_split", "full", "New section", 5) },
       { key: "slider", label: "Card slider", hint: "Swipeable row of cards", thumb: "slider", make: posts("slider", "full", "New section", 6) },
       { key: "tiles", label: "Portrait tiles", hint: "Tall tiles, like Infographics", thumb: "tiles", make: posts("portrait_grid", "full", "New section", 6) },
     ],

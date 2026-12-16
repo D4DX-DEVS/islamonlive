@@ -40,4 +40,4 @@ export function formatDay(value?: string | null): string {
 }
 
 export type Author = { id: number; name: string; slug?: string; description?: string; email?: string; roles?: string[]; registered_date?: string; /** The author's uploaded profile photo, when they have one. */ avatar?: string | null };
-export type Category = { id: number; name: string; count: number };
+export type Category = { id: number; name: string; count: number; /** The parent category's id; 0 or missing for a top-level one. */ parent?: number };

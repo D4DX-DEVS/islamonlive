@@ -61,6 +61,24 @@ describe("sanitizeLayout", () => {
     expect(bad).toMatchObject({ embedUrl: "", align: "left" });
   });
 
+  it("ships the wide Life section with its sub-categories as filters", () => {
+    const life = DEFAULT_LAYOUT.find((s) => s.id === "life");
+    expect(life).toMatchObject({ kind: "posts", placement: "full", style: "feature_split", categoryIds: [6], count: 5 });
+    expect(life?.kind === "posts" && life.tabs.map((t) => [t.label, t.categoryId])).toEqual([["Women", 16], ["Family", 18], ["Parenting", 19], ["Health", 20], ["Counselling", 21], ["Personality", 82]]);
+  });
+
+  it("shows Life above Opinion, and Opinion with Culture straight after it", () => {
+    const order = DEFAULT_LAYOUT.map((s) => s.id);
+    expect(order.indexOf("life")).toBeGreaterThan(order.indexOf("columns"));
+    expect(order.indexOf("life")).toBeLessThan(order.indexOf("opinion"));
+    expect(order.slice(order.indexOf("opinion"), order.indexOf("opinion") + 2)).toEqual(["opinion", "culture"]);
+  });
+
+  it("keeps the big-card-plus-list style and its filters through validation", () => {
+    const [section] = sanitizeLayout([{ kind: "posts", id: "x", style: "feature_split", placement: "full", categoryIds: [6], count: 5, tabs: [{ label: "Women", categoryId: 16 }, { label: "", categoryId: 18 }] }]);
+    expect(section).toMatchObject({ style: "feature_split", tabs: [{ label: "Women", categoryId: 16 }] });
+  });
+
   it("forces the hero full width", () => {
     expect(sanitizeLayout([{ kind: "hero", placement: "side" }])[0].placement).toBe("full");
   });
@@ -121,14 +139,15 @@ describe("safeHref", () => {
 
 describe("groupSections", () => {
   it("pairs the default layout's columns into today's rows", () => {
-    const groups = groupSections(DEFAULT_LAYOUT);
-    const columns = groups.find((g) => g.type === "columns");
-    expect(columns?.type === "columns" && columns.rows.map((r) => [r.main.map((s) => s.id), r.side.map((s) => s.id)])).toEqual([
-      [["shariah"], ["picks"]],
-      [["watch", "listen"], ["columns"]],
-      [["opinion"], ["culture"]],
+    // a full-width section (Life) ends one block of columns and starts the next, so Opinion + Culture come after it
+    const shape = groupSections(DEFAULT_LAYOUT).map((g) => g.type === "full" ? g.section.id : g.rows.map((r) => `${r.main.map((s) => s.id).join("+")} | ${r.side.map((s) => s.id).join("+")}`));
+    expect(shape).toEqual([
+      "hero", "reels", "picks-mobile", "banners",
+      ["shariah | picks", "watch+listen | columns"],
+      "life",
+      ["opinion | culture"],
+      "infographics",
     ]);
-    expect(groups.filter((g) => g.type === "full").map((g) => g.type === "full" && g.section.id)).toEqual(["hero", "reels", "picks-mobile", "banners", "infographics"]);
   });
 
   it("skips disabled sections and splits blocks at full-width ones", () => {

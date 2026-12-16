@@ -28,7 +28,7 @@ export async function GET(request: Request): Promise<Response> {
   if (!authorized(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
     const posts = await collection("posts");
-    const due = await posts.find({ status: "future", published_at: { $lte: new Date() } }, { projection: { link: 1 } }).toArray();
+    const due = await posts.find({ status: "future", published_at: { $lte: new Date() } }, { projection: { link: 1, categories: 1, author_id: 1 } }).toArray();
     if (!due.length) return NextResponse.json({ published: [] });
 
     const published: number[] = [];
@@ -37,7 +37,7 @@ export async function GET(request: Request): Promise<Response> {
       const { modifiedCount } = await posts.updateOne({ _id: post._id, status: "future" }, { $set: { status: "publish" } });
       if (!modifiedCount) continue;
       published.push(post._id);
-      await invalidatePublicPostCache({ link: post.link, status: "publish" });
+      await invalidatePublicPostCache({ link: post.link, status: "publish", categories: post.categories, author: post.author_id });
     }
     await pingIndexNow(due.filter((p) => published.includes(p._id)).map((p) => p.link));
     return NextResponse.json({ published });

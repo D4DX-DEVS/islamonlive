@@ -8,7 +8,7 @@ import { DEFAULT_LOOK, isDark, sanitizeLook, type SectionLook } from "./theme";
 
 export type Placement = "full" | "main" | "side";
 export type Visibility = "all" | "desktop" | "mobile";
-export type PostStyle = "tabbed" | "featured_list" | "compact_tabs" | "slider" | "portrait_grid" | "grid" | "list";
+export type PostStyle = "tabbed" | "featured_list" | "compact_tabs" | "feature_split" | "slider" | "portrait_grid" | "grid" | "list";
 /** Phones: cards stacked one under another, or one row that swipes sideways. */
 export type PhoneLayout = "stack" | "row";
 /** Card picture shape; "" = the style's own. */
@@ -144,6 +144,7 @@ export const STYLE_LABELS: Record<PostStyle, string> = {
   tabbed: "Tabbed: featured card + list",
   featured_list: "Featured card + list",
   compact_tabs: "Compact list with topic menu",
+  feature_split: "Wide: big card + small list, topic filters",
   slider: "One row, swipes sideways",
   portrait_grid: "Portrait tiles (infographics)",
   grid: "Card grid",
@@ -184,8 +185,14 @@ export const DEFAULT_LAYOUT: HomeSection[] = [
   },
   { ...base("picks", "side", "desktop"), kind: "posts", title: "Editor's Picks", href: "/tag/editorspicks", linkLabel: "", style: "featured_list", categoryIds: [], tagId: 28542, count: 4, tabs: [], ...arrange("featured_list") },
   { ...base("watch", "main"), kind: "watch", title: "Watch", href: "/watch-videos", linkLabel: "", count: 5 },
-  { ...base("listen", "main"), kind: "listen", title: "Listen", href: "/listen", linkLabel: "", perPage: 6 },
-  { ...base("columns", "side"), kind: "posts", title: "Columns", href: "/category/columns", linkLabel: "", style: "featured_list", categoryIds: [28], tagId: null, count: 12, tabs: [], ...arrange("featured_list") },
+  { ...base("listen", "main"), kind: "listen", title: "Listen", href: "/listen", linkLabel: "", perPage: 4 },
+  { ...base("columns", "side"), kind: "posts", title: "Columns", href: "/category/columns", linkLabel: "", style: "featured_list", categoryIds: [28], tagId: null, count: 9, tabs: [], ...arrange("featured_list") },
+  /* Life (category 6): a full-width row of its own, above Opinion; one big card and
+     four small rows, filtered by its sub-categories. count = the big card + the rows. */
+  {
+    ...base("life", "full"), kind: "posts", title: "Life", href: "/category/life", linkLabel: "", style: "feature_split", categoryIds: [6], tagId: null, count: 5,
+    tabs: [{ label: "Women", categoryId: 16 }, { label: "Family", categoryId: 18 }, { label: "Parenting", categoryId: 19 }, { label: "Health", categoryId: 20 }, { label: "Counselling", categoryId: 21 }, { label: "Personality", categoryId: 82 }], ...arrange("feature_split"),
+  },
   {
     ...base("opinion", "main"), kind: "posts", title: "Opinion", href: "/category/opinion", linkLabel: "", style: "tabbed", categoryIds: [7899], tagId: null, count: 5,
     tabs: [{ label: "India Today", categoryId: 26 }, { label: "Kerala Voice", categoryId: 28543 }, { label: "Palestine", categoryId: 3147 }, { label: "Top Stories", categoryId: 25802 }, { label: "World Wide", categoryId: 28544 }], ...arrange("tabbed"),
@@ -206,7 +213,7 @@ export function blankSection(kind: SectionKind): HomeSection {
     case "banners": return { ...base(id, "full"), kind, items: [] };
     case "custom": return { ...base(id, "full"), kind, title: "", text: "", buttonLabel: "", buttonHref: "", embedUrl: "", align: "left" };
     case "watch": return { ...base(id, "main"), kind, title: "Watch", href: "/watch-videos", linkLabel: "", count: 5 };
-    case "listen": return { ...base(id, "main"), kind, title: "Listen", href: "/listen", linkLabel: "", perPage: 6 };
+    case "listen": return { ...base(id, "main"), kind, title: "Listen", href: "/listen", linkLabel: "", perPage: 4 };
     case "image": return { ...base(id, "full"), kind, img: "", href: "", alt: "", width: 1440, height: 120 };
     default: return { ...base(id, "full"), kind: "posts", title: "New section", href: "", linkLabel: "", style: "grid", categoryIds: [], tagId: null, count: 8, tabs: [], ...arrange("grid") };
   }
@@ -257,7 +264,7 @@ function pick<T extends string>(value: unknown, allowed: readonly T[], fallback:
 
 const PLACEMENTS = ["full", "main", "side"] as const;
 const VISIBILITIES = ["all", "desktop", "mobile"] as const;
-const STYLES = ["tabbed", "featured_list", "compact_tabs", "slider", "portrait_grid", "grid", "list"] as const;
+const STYLES = ["tabbed", "featured_list", "compact_tabs", "feature_split", "slider", "portrait_grid", "grid", "list"] as const;
 const PHONE_LAYOUTS = ["stack", "row"] as const;
 const SHAPES = ["", "wide", "video", "square", "tall"] as const;
 
@@ -302,7 +309,7 @@ function sanitizeSection(raw: Raw, used: Set<string>): HomeSection | null {
       // the video panel's text is white: it keeps a dark box (built-in, dark or a custom colour)
       return { ...shared, look: { ...shared.look, ...(["plain", "soft", "tint"].includes(shared.look.background) || (shared.look.background === "custom" && !isDark(shared.look.bgColor)) ? { background: "" as const, bgColor: "" } : {}) }, kind: "watch", title: text(raw.title, 80), href: safeHref(raw.href), linkLabel, count: int(raw.count, COUNT.watch, 5) };
     case "listen":
-      return { ...shared, kind: "listen", title: text(raw.title, 80), href: safeHref(raw.href), linkLabel, perPage: int(raw.perPage, COUNT.listen, 6) };
+      return { ...shared, kind: "listen", title: text(raw.title, 80), href: safeHref(raw.href), linkLabel, perPage: int(raw.perPage, COUNT.listen, 4) };
     case "image": {
       const img = safeHref(raw.img);
       return { ...shared, kind: "image", img, href: safeHref(raw.href), alt: text(raw.alt, 200), width: int(raw.width, [50, 4000], 1440), height: int(raw.height, [20, 4000], 120) };

@@ -75,11 +75,11 @@ function TabsEditor({ tabs, categories, onChange }: { tabs: SectionTab[]; catego
 
 function PostsFields({ section, categories, set }: { section: PostsSection; categories: Category[]; set: (patch: Partial<PostsSection>) => void }) {
   const source = section.tagId ? "tag" : section.categoryIds.length ? "categories" : "latest";
-  const withTabs = section.style === "tabbed" || section.style === "compact_tabs";
+  const withTabs = section.style === "tabbed" || section.style === "compact_tabs" || section.style === "feature_split";
   return <>
     <Group title="Design">
       <Field label="Layout style"><Select label="Layout style" value={section.style} onChange={(style) => set({ style: style as PostStyle, phoneLayout: style === "portrait_grid" || style === "slider" ? "row" : "stack" })} options={Object.entries(STYLE_LABELS).map(([value, label]) => ({ value, label }))} /></Field>
-      <Field label={section.style === "compact_tabs" ? "Rows per tab" : "Number of articles"} hint="1–24"><NumberInput value={section.count} min={1} max={24} onChange={(count) => set({ count })} /></Field>
+      <Field label={section.style === "compact_tabs" ? "Rows per tab" : "Number of articles"} hint={section.style === "feature_split" ? "1–24: the big card plus the small rows beside it. 5 = the card and 4 rows." : "1–24"}><NumberInput value={section.count} min={1} max={24} onChange={(count) => set({ count })} /></Field>
       {ARRANGEABLE.includes(section.style) && section.placement !== "side" && <Field label="Per row on computers" hint={section.style === "list" ? "1 = a single list, one under another." : "Automatic fits the width: 4 full width, 3 in the main column, 5 portrait tiles."}>
         <Select label="Per row on computers" value={String(section.columns)} onChange={(v) => set({ columns: Number(v) })} options={[{ value: "0", label: section.style === "list" ? "1 (one under another)" : "Automatic" }, ...Array.from({ length: MAX_COLUMNS }, (_, i) => ({ value: String(i + 1), label: String(i + 1) })).filter((o) => section.style !== "list" || o.value !== "1")]} />
       </Field>}
