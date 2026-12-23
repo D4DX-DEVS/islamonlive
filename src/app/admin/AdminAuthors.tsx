@@ -4,21 +4,25 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { PHOTO_LIMIT_BYTES } from "@/lib/admin-upload";
 import { FilterSelect, pageNumbers, RowMenu, type MenuEntry } from "./AdminArticles";
 import Avatar from "./avatar";
+import ConfirmDialog from "./ConfirmDialog";
 import { CardTitle, FieldLabel } from "./form-parts";
 import HtmlEditor from "./HtmlEditor";
 import { Icon, type IconName } from "./icons";
 import ImageEditor, { canEditImage } from "./ImageEditor";
 import { useObjectUrl } from "./media-client";
+import { Select } from "./Select";
 import { cardClass, inputClass, Skeleton, type Author } from "./ui";
 
 /* eslint-disable @next/next/no-img-element -- the chosen photo is a local blob, not an app image */
 
 const PER_PAGE = 10;
+/** Matches MAX_AUTHORS_PER_DELETE on the server. */
+const DELETE_LIMIT = 50;
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 const roleOptions = [["", "All roles"], ["administrator", "Administrator"], ["editor", "Editor"], ["author", "Author"]];
 const statusOptions = [["", "All status"], ["active", "Active"], ["inactive", "Inactive"]];
-const sortOptions = [["name", "Sort: Name (A–Z)"], ["name-desc", "Sort: Name (Z–A)"], ["newest", "Sort: Newest first"], ["oldest", "Sort: Oldest first"], ["role", "Sort: Role"]];
+const sortOptions = [["name", "Sort: Name (A–Z)"], ["name-desc", "Sort: Name (Z–A)"], ["newest", "Sort: Newest first"], ["oldest", "Sort: Oldest first"], ["role", "Sort: Role"], ["articles", "Sort: Most articles"], ["articles-asc", "Sort: Fewest articles"]];
 
 const roleRank = ["administrator", "editor", "author"];
 const roleStyle: Record<string, string> = { administrator: "bg-violet-100 text-violet-700", editor: "bg-sky-100 text-sky-700", author: "bg-slate-100 text-slate-600" };
@@ -26,6 +30,10 @@ const roleStyle: Record<string, string> = { administrator: "bg-violet-100 text-v
 /** The most senior of a user's roles. */
 const roleOf = (author: Author) => roleRank.find((role) => author.roles?.includes(role)) ?? author.roles?.[0] ?? "author";
 const roleLabel = (role: string) => `${role[0].toUpperCase()}${role.slice(1)}`;
+
+/** The authors about to be deleted; `usage` is null until what they own has been counted. */
+type Deleting = { list: Author[]; skipped: number; usage: { articles: number; pages: number; media: number } | null; problem: string };
+const countOf = (count: number, one: string, many = `${one}s`) => `${count.toLocaleString()} ${count === 1 ? one : many}`;
 
 type Activity = { days: number; active: Set<number> };
 /** Only authors (bylines) are created here; editors and administrators who sign in are added on the Team page. */
@@ -76,6 +84,14 @@ function RolePill({ author }: { author: Author }) {
   return <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${roleStyle[role] ?? roleStyle.author}`}>{roleLabel(role)}</span>;
 }
 
+/** The author's article total; opens their articles. */
+function ArticleCount({ author, onOpen, className = "" }: { author: Author; onOpen: (authorId: number) => void; className?: string }) {
+  if (author.articles === undefined) return null;
+  const text = countOf(author.articles, "article");
+  if (!author.articles) return <span className={`text-xs text-slate-400 ${className}`}>{text}</span>;
+  return <button type="button" onClick={() => onOpen(author.id)} title={`View ${author.name}'s articles`} className={`text-left text-xs font-semibold text-slate-700 hover:text-violet-700 hover:underline ${className}`}>{text}</button>;
+}
+
 /** Nothing until the activity has loaded, so a pill never claims more than is known. */
 function StatusPill({ author, activity }: { author: Author; activity: Activity | null }) {
   if (!activity) return null;
@@ -102,6 +118,8 @@ export default function Authors({ authors, refresh, loading, error, wordpressAdm
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [notice, setNotice] = useState("");
   const [activity, setActivity] = useState<Activity | null>(null);
+  const [deleting, setDeleting] = useState<Deleting | null>(null);
+  const [heir, setHeir] = useState("");
 
   // Whether each author is active comes from recent articles; it loads after the list so the list is never held up.
   useEffect(() => {
@@ -150,6 +168,8 @@ export default function Authors({ authors, refresh, loading, error, wordpressAdm
       newest: (a, b) => (b.registered_date || "").localeCompare(a.registered_date || "") || byName(a, b),
       oldest: (a, b) => (a.registered_date || "").localeCompare(b.registered_date || "") || byName(a, b),
       role: (a, b) => roleRank.indexOf(roleOf(a)) - roleRank.indexOf(roleOf(b)) || byName(a, b),
+      articles: (a, b) => (b.articles ?? 0) - (a.articles ?? 0) || byName(a, b),
+      "articles-asc": (a, b) => (a.articles ?? 0) - (b.articles ?? 0) || byName(a, b),
     };
     return [...rows].sort(order[filters.sort] ?? byName);
   }, [authors, filters, activity]);
@@ -172,8 +192,8 @@ export default function Authors({ authors, refresh, loading, error, wordpressAdm
   }
   function exportCsv(list: Author[]) {
     const cell = (value: string) => `"${value.replace(/"/g, '""')}"`;
-    const lines = [["Name", "Username", "Email", "Role", "Status", "Registered"].map(cell).join(",")];
-    for (const item of list) lines.push([item.name, item.slug || "", item.email || "", roleLabel(roleOf(item)), activity ? (activity.active.has(item.id) ? "Active" : "Inactive") : "", item.registered_date ? item.registered_date.slice(0, 10) : ""].map(cell).join(","));
+    const lines = [["Name", "Username", "Email", "Role", "Status", "Articles", "Registered"].map(cell).join(",")];
+    for (const item of list) lines.push([item.name, item.slug || "", item.email || "", roleLabel(roleOf(item)), activity ? (activity.active.has(item.id) ? "Active" : "Inactive") : "", item.articles === undefined ? "" : String(item.articles), item.registered_date ? item.registered_date.slice(0, 10) : ""].map(cell).join(","));
     download("authors.csv", lines.join("\r\n"));
     setNotice(`Exported ${list.length.toLocaleString()} ${list.length === 1 ? "author" : "authors"}.`);
   }
@@ -183,11 +203,53 @@ export default function Authors({ authors, refresh, loading, error, wordpressAdm
     document.getElementById("author-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
   function cancelEdit() { setEditing(null); setForm(emptyForm); setPhoto(null); setPhotoProblem(""); setMessage(null); }
+  const canDelete = canCreate && !wordpressAdmin;
+  async function startDelete(list: Author[]) {
+    // editors and administrators are removed on the Team page
+    const targets = list.filter((item) => roleOf(item) === "author");
+    if (!targets.length || targets.length > DELETE_LIMIT) { setNotice(targets.length ? `Delete at most ${DELETE_LIMIT} authors at a time.` : "Editors and administrators are removed on the Team page."); return; }
+    const opened: Deleting = { list: targets, skipped: list.length - targets.length, usage: null, problem: "" };
+    setNotice(""); setHeir(""); setDeleting(opened);
+    let result: Partial<Deleting>;
+    try {
+      const response = await fetch(`/api/admin/authors/usage/?ids=${targets.map((item) => item.id).join(",")}`, { cache: "no-store" });
+      const body = await response.json().catch(() => null);
+      result = response.ok && body ? { usage: body } : { problem: body?.error || "Could not check this author's articles." };
+    } catch { result = { problem: "Could not reach the author service." }; }
+    // ignored when the dialog was closed or opened for someone else meanwhile
+    setDeleting((current) => (current?.list === targets ? { ...current, ...result } : current));
+  }
+  async function confirmDelete() {
+    if (!deleting) return;
+    if (!deleting.usage) throw new Error(deleting.problem ? `${deleting.problem} Close this and try again.` : "Still counting the articles. Try again in a moment.");
+    if (ownsContent && !heir) throw new Error("Choose who the articles move to first.");
+    const ids = deleting.list.map((item) => item.id);
+    const response = await fetch("/api/admin/authors/", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids, ...(heir ? { reassignTo: Number(heir) } : {}) }) });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body.error || "The author could not be deleted.");
+    const who = ids.length === 1 ? deleting.list[0].name : `${ids.length} authors`;
+    const heirName = authors.find((item) => String(item.id) === heir)?.name;
+    setNotice(`Deleted ${who}.${body.moved && heirName ? ` ${countOf(body.moved, "article")} moved to ${heirName}.` : ""}`);
+    setSelected((current) => new Set([...current].filter((id) => !ids.includes(id))));
+    if (editing && ids.includes(editing.id)) cancelEdit();
+    setDeleting(null);
+    refresh();
+  }
+  const usage = deleting?.usage;
+  const ownsContent = Boolean(usage && usage.articles + usage.pages + usage.media > 0);
+  const owned = usage ? [usage.articles && countOf(usage.articles, "article"), usage.pages && countOf(usage.pages, "page"), usage.media && countOf(usage.media, "media file")].filter(Boolean).join(", ") : "";
+  const heirOptions = useMemo(() => {
+    if (!deleting) return [];
+    const leaving = new Set(deleting.list.map((item) => item.id));
+    return [{ value: "", label: "Choose an author…" }, ...authors.filter((item) => !leaving.has(item.id)).sort((a, b) => collator.compare(a.name, b.name)).map((item) => ({ value: String(item.id), label: item.name, searchText: `${item.slug ?? ""} ${item.email ?? ""}` }))];
+  }, [authors, deleting]);
+
   function menuFor(item: Author): MenuEntry[] {
     const entries: MenuEntry[] = [{ label: "View articles", icon: "doc", onSelect: () => onViewArticles(item.id) }];
     if (canCreate) entries.unshift({ label: "Edit profile", icon: "pencil", onSelect: () => startEdit(item) });
     if (item.email) entries.push({ label: "Copy email", icon: "copy", onSelect: () => void copyEmails([item]) });
     if (wordpressAdmin) entries.push({ label: "Open in WordPress", icon: "external", href: `/wp-admin/user-edit.php?user_id=${item.id}` });
+    if (canDelete && roleOf(item) === "author") entries.push({ label: "Delete author", icon: "trash", danger: true, onSelect: () => void startDelete([item]) });
     return entries;
   }
 
@@ -238,22 +300,24 @@ export default function Authors({ authors, refresh, loading, error, wordpressAdm
           {selected.size > 0 && <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => void copyEmails(chosen)} className="flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 font-semibold text-slate-700 hover:bg-slate-50"><Icon name="copy" className="h-4 w-4" />Copy emails</button>
             <button type="button" onClick={() => exportCsv(chosen)} className="flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 font-semibold text-slate-700 hover:bg-slate-50"><Icon name="download" className="h-4 w-4" />Export CSV</button>
+            {canDelete && <button type="button" onClick={() => void startDelete(chosen)} className="flex min-h-8 items-center gap-1.5 rounded-lg border border-red-200 bg-white px-2.5 font-semibold text-red-700 hover:bg-red-50"><Icon name="trash" className="h-4 w-4" />Delete</button>}
             <button type="button" onClick={() => setSelected(new Set())} className="min-h-8 px-1.5 font-semibold text-violet-700 hover:underline">Clear</button>
           </div>}
         </div>
         {notice && <p role="status" className="mt-3 rounded-xl bg-violet-50 px-3 py-2 text-sm text-violet-800">{notice}</p>}
 
         {shown.length
-          ? <ul className="divide-y divide-slate-100">{shown.map((item) => <li key={item.id} className="grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-x-3 py-3 @[34rem]:grid-cols-[auto_auto_minmax(0,1fr)_7rem_4.5rem_auto]">
+          ? <ul className="divide-y divide-slate-100">{shown.map((item) => <li key={item.id} className="grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-x-3 py-3 @[38rem]:grid-cols-[auto_auto_minmax(0,1fr)_5.5rem_6.5rem_4.5rem_auto]">
             <input type="checkbox" className={checkbox} aria-label={`Select ${item.name}`} checked={selected.has(item.id)} onChange={() => toggle(item.id)} />
             <Avatar src={item.avatar} className="h-10 w-10" />
             <div className="min-w-0">
               <p className="break-words text-sm font-semibold leading-snug text-[#12093a]">{item.name}</p>
               <p className="break-all text-xs text-slate-500">{item.slug || item.id}{item.email ? ` · ${item.email}` : ""}</p>
-              <div className="mt-1.5 flex flex-wrap items-center gap-2 @[34rem]:hidden"><RolePill author={item} /><StatusPill author={item} activity={activity} /></div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-2 @[38rem]:hidden"><RolePill author={item} /><StatusPill author={item} activity={activity} /><ArticleCount author={item} onOpen={onViewArticles} /></div>
             </div>
-            <span className="hidden @[34rem]:block"><RolePill author={item} /></span>
-            <span className="hidden @[34rem]:block"><StatusPill author={item} activity={activity} /></span>
+            <span className="hidden @[38rem]:block"><ArticleCount author={item} onOpen={onViewArticles} /></span>
+            <span className="hidden @[38rem]:block"><RolePill author={item} /></span>
+            <span className="hidden @[38rem]:block"><StatusPill author={item} activity={activity} /></span>
             <RowMenu title={item.name} entries={menuFor(item)} />
           </li>)}</ul>
           : <div className="mt-4 rounded-xl border border-dashed border-slate-200 px-4 py-10 text-center text-sm text-slate-500">{isFiltered ? "No authors match these filters." : "No authors found."}{isFiltered && <button type="button" onClick={() => setFilters(emptyFilters)} className="ml-2 font-semibold text-violet-700 hover:underline">Reset filters</button>}</div>}
@@ -271,6 +335,15 @@ export default function Authors({ authors, refresh, loading, error, wordpressAdm
         {activity && <p className="mt-3 text-[11px] text-slate-400">Active means the author published an article in the last {activity.days} days.</p>}
       </section>
     </div>
+    <ConfirmDialog open={Boolean(deleting)} tone="danger"
+      title={deleting?.list.length === 1 ? `Delete ${deleting.list[0].name}?` : `Delete ${deleting?.list.length ?? 0} authors?`}
+      body={<>The profile, photo and bio are removed, and the author&apos;s page on the site stops working. This cannot be undone. Articles are never deleted.{deleting?.skipped ? ` ${countOf(deleting.skipped, "selected editor or administrator is", "selected editors and administrators are")} left out; remove them on the Team page.` : ""}</>}
+      details={deleting && (deleting.problem
+        ? <p role="alert" className="text-red-700">{deleting.problem}</p>
+        : !usage ? <p role="status">Counting articles…</p>
+          : !ownsContent ? <p>No articles to move.</p>
+            : <><p className="font-semibold">Move {owned} to</p><p className="mb-2 mt-0.5 text-xs text-slate-500">Drafts and trashed articles are included. The new author&apos;s name will show on them.</p><Select label="Author to receive the articles" value={heir} onChange={setHeir} options={heirOptions} /></>)}
+      confirmLabel={ownsContent ? "Move and delete" : "Delete"} pendingLabel="Deleting…" onConfirm={confirmDelete} onCancel={() => setDeleting(null)} />
   </div>;
 }
 /* eslint-enable @next/next/no-img-element */

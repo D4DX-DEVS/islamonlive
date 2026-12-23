@@ -39,5 +39,5 @@ export function formatDay(value?: string | null): string {
   return match ? dayFormat.format(new Date(`${match[1]}-${match[2]}-${match[3]}T12:00:00Z`)) : "—";
 }
 
-export type Author = { id: number; name: string; slug?: string; description?: string; email?: string; roles?: string[]; registered_date?: string; /** The author's uploaded profile photo, when they have one. */ avatar?: string | null };
+export type Author = { id: number; name: string; slug?: string; description?: string; email?: string; roles?: string[]; registered_date?: string; /** The author's uploaded profile photo, when they have one. */ avatar?: string | null; /** Articles by this author, trash left out. Absent when it could not be counted. */ articles?: number };
 export type Category = { id: number; name: string; count: number; /** The parent category's id; 0 or missing for a top-level one. */ parent?: number };

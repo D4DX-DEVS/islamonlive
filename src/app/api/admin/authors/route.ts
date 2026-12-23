@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
 import { getAdminSession, wpAdminFetch, wpAdminRoute } from "@/lib/wp-admin";
+import { DATA_SOURCE } from "@/lib/env";
 import { mediaOriginUrl } from "@/lib/urls";
 import { uploadMedia } from "@/lib/admin-media";
 import { PHOTO_LIMIT_BYTES } from "@/lib/admin-upload";
+import { requireAdministrator, privateNoStore } from "@/lib/auth/actor";
+import { articleCounts, deleteAuthors, DeleteAuthorsError } from "@/lib/admin-authors";
+import { POST_STATS_CACHE } from "@/lib/admin-posts";
 import { adminTaxonomyCacheHeaders, getAdminTaxonomyCached, invalidateAdminTaxonomyCache } from "@/lib/admin-taxonomy-cache";
 
 export const dynamic = "force-dynamic";
@@ -38,7 +42,10 @@ export async function GET() {
         })));
         remaining.push(...pages);
       }
-      return { items: [firstData, ...remaining].flat().map(withAvatar), total: Number(first.headers.get("X-WP-Total") || 0) };
+      // a count that cannot be read leaves the column empty; the list still loads
+      const counts = DATA_SOURCE === "mongo" ? await articleCounts().catch(() => null) : null;
+      const items = [firstData, ...remaining].flat().map(withAvatar).map((item) => (counts ? { ...item, articles: counts.get(item.id) ?? 0 } : item));
+      return { items, total: Number(first.headers.get("X-WP-Total") || 0) };
     });
     return NextResponse.json(result, { headers: adminTaxonomyCacheHeaders() });
   } catch (error: unknown) {
@@ -118,5 +125,24 @@ export async function PUT(request: Request) {
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : "Author could not be updated";
     return NextResponse.json({ error: message }, { status: message.includes("authentication") ? 401 : 502 });
+  }
+}
+
+/** Deletes author profiles: { ids, reassignTo? }. Articles are never deleted; they move to `reassignTo`. */
+export async function DELETE(request: Request) {
+  const actor = await requireAdministrator();
+  if (actor instanceof Response) return actor;
+  const body = (await request.json().catch(() => null)) as { ids?: unknown; reassignTo?: unknown } | null;
+  try {
+    const result = await deleteAuthors(actor, body?.ids, body?.reassignTo);
+    return NextResponse.json({ ok: true, ...result }, { headers: privateNoStore });
+  } catch (error) {
+    if (error instanceof DeleteAuthorsError) return NextResponse.json({ error: error.message }, { status: error.status, headers: privateNoStore });
+    console.error("[authors] delete failed:", error instanceof Error ? error.message : error);
+    return NextResponse.json({ error: "The delete did not finish. Reload the page to see what changed, then try again." }, { status: 502, headers: privateNoStore });
+  } finally {
+    // also after a failure part-way: some articles may already have moved
+    invalidateAdminTaxonomyCache("admin-taxonomy:");
+    invalidateAdminTaxonomyCache(POST_STATS_CACHE);
   }
 }

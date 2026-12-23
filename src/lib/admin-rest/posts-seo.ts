@@ -299,6 +299,35 @@ async function priorPerson(authorId: number, excludePostId?: number): Promise<Re
   return graph.find((n) => n["@type"] === "Person") ?? null;
 }
 
+/** The Person node for an author, as their next saved post would carry it. */
+export async function authorPerson(author: UserDoc): Promise<Record<string, unknown>> {
+  return personNode(author, await priorPerson(author._id));
+}
+
+/** A stored head with only its author changed. Everything else, much of it Yoast's own output, stays as it is. */
+export function withAuthor(seo: YoastHead, author: UserDoc, person: Record<string, unknown>): YoastHead {
+  const graph = seo.schema?.["@graph"] as Record<string, unknown>[] | undefined;
+  return {
+    ...seo,
+    author: author.name,
+    ...(seo.twitter_misc ? { twitter_misc: { ...seo.twitter_misc, "Written by": author.name } } : {}),
+    ...(Array.isArray(graph)
+      ? {
+          schema: {
+            ...seo.schema,
+            "@graph": [
+              ...graph.filter((node) => node["@type"] !== "Person").map((node) => {
+                if (node["@type"] === "Article") return { ...node, author: { name: author.name, "@id": person["@id"] } };
+                return node["@type"] === "WebPage" && node.author ? { ...node, author: { "@id": person["@id"] } } : node;
+              }),
+              person,
+            ],
+          },
+        }
+      : {}),
+  } as YoastHead;
+}
+
 export interface SeoDocInput extends SeoPost {
   _id: number;
   author_id: number | null;

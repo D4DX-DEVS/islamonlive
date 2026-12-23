@@ -6,6 +6,7 @@ import { useBackDismiss } from "@/lib/useBackDismiss";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
+import ScrollProgress from "@/components/ScrollProgress";
 import { SOCIAL, SocialIcon } from "@/components/social";
 import { showChrome, useChromeVisible, usePageScrolled } from "@/lib/appChrome";
 import { useSavedCount } from "@/lib/reader";
@@ -555,6 +556,9 @@ export default function Header({ previews = {} }: { previews?: Record<string, Na
           pinned || (scrolled && !desktop) ? "shadow-lg shadow-black/25" : ""
         }`}
       >
+        {/* first child, so the mega panel and the phone menu open over it */}
+        {(pinned || (scrolled && !desktop)) && <ScrollProgress />}
+
         {/* overlay row: the pinned bar's logo and actions. Absolute so the nav
             stays centred on the bar, and kept out of the nav's own element so it
             doesn't become the mega panel's containing block */}
