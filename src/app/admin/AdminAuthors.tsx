@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, useMemo, useRef, useState } from "react";
 import { PHOTO_LIMIT_BYTES } from "@/lib/admin-upload";
 import { FilterSelect, pageNumbers, RowMenu, type MenuEntry } from "./AdminArticles";
 import Avatar from "./avatar";
@@ -21,7 +21,6 @@ const DELETE_LIMIT = 50;
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 const roleOptions = [["", "All roles"], ["administrator", "Administrator"], ["editor", "Editor"], ["author", "Author"]];
-const statusOptions = [["", "All status"], ["active", "Active"], ["inactive", "Inactive"]];
 const sortOptions = [["name", "Sort: Name (A–Z)"], ["name-desc", "Sort: Name (Z–A)"], ["newest", "Sort: Newest first"], ["oldest", "Sort: Oldest first"], ["role", "Sort: Role"], ["articles", "Sort: Most articles"], ["articles-asc", "Sort: Fewest articles"]];
 
 const roleRank = ["administrator", "editor", "author"];
@@ -35,11 +34,10 @@ const roleLabel = (role: string) => `${role[0].toUpperCase()}${role.slice(1)}`;
 type Deleting = { list: Author[]; skipped: number; usage: { articles: number; pages: number; media: number } | null; problem: string };
 const countOf = (count: number, one: string, many = `${one}s`) => `${count.toLocaleString()} ${count === 1 ? one : many}`;
 
-type Activity = { days: number; active: Set<number> };
 /** Only authors (bylines) are created here; editors and administrators who sign in are added on the Team page. */
 const emptyForm = { name: "", username: "", email: "", description: "" };
-type Filters = { search: string; role: string; status: string; sort: string; page: number };
-const emptyFilters: Filters = { search: "", role: "", status: "", sort: "name", page: 1 };
+type Filters = { search: string; role: string; sort: string; page: number };
+const emptyFilters: Filters = { search: "", role: "", sort: "name", page: 1 };
 
 const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 
@@ -92,13 +90,6 @@ function ArticleCount({ author, onOpen, className = "" }: { author: Author; onOp
   return <button type="button" onClick={() => onOpen(author.id)} title={`View ${author.name}'s articles`} className={`text-left text-xs font-semibold text-slate-700 hover:text-violet-700 hover:underline ${className}`}>{text}</button>;
 }
 
-/** Nothing until the activity has loaded, so a pill never claims more than is known. */
-function StatusPill({ author, activity }: { author: Author; activity: Activity | null }) {
-  if (!activity) return null;
-  const active = activity.active.has(author.id);
-  return <span title={`${active ? "Published" : "Has not published"} an article in the last ${activity.days} days`} className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${active ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{active ? "Active" : "Inactive"}</span>;
-}
-
 function download(name: string, text: string) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([`﻿${text}`], { type: "text/csv;charset=utf-8" }));
@@ -117,19 +108,8 @@ export default function Authors({ authors, refresh, loading, error, wordpressAdm
   const [filters, setFilters] = useState<Filters>(emptyFilters);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [notice, setNotice] = useState("");
-  const [activity, setActivity] = useState<Activity | null>(null);
   const [deleting, setDeleting] = useState<Deleting | null>(null);
   const [heir, setHeir] = useState("");
-
-  // Whether each author is active comes from recent articles; it loads after the list so the list is never held up.
-  useEffect(() => {
-    let cancelled = false;
-    void fetch("/api/admin/authors/activity/", { cache: "no-store" }).then(async (response) => {
-      const body = await response.json().catch(() => null);
-      if (!cancelled && response.ok && Array.isArray(body?.activeIds)) setActivity({ days: Number(body.days) || 90, active: new Set<number>(body.activeIds) });
-    }).catch(() => undefined);
-    return () => { cancelled = true; };
-  }, [authors]);
 
   function choosePhoto(file: File | null) {
     setPhotoProblem("");
@@ -159,8 +139,7 @@ export default function Authors({ authors, refresh, loading, error, wordpressAdm
   const filtered = useMemo(() => {
     const needle = filters.search.trim().toLocaleLowerCase();
     const rows = authors.filter((item) => (!needle || `${item.name} ${item.slug || ""} ${item.email || ""}`.toLocaleLowerCase().includes(needle))
-      && (!filters.role || roleOf(item) === filters.role)
-      && (!filters.status || (activity ? activity.active.has(item.id) === (filters.status === "active") : true)));
+      && (!filters.role || roleOf(item) === filters.role));
     const byName = (a: Author, b: Author) => collator.compare(a.name, b.name);
     const order: Record<string, (a: Author, b: Author) => number> = {
       name: byName,
@@ -172,12 +151,12 @@ export default function Authors({ authors, refresh, loading, error, wordpressAdm
       "articles-asc": (a, b) => (a.articles ?? 0) - (b.articles ?? 0) || byName(a, b),
     };
     return [...rows].sort(order[filters.sort] ?? byName);
-  }, [authors, filters, activity]);
+  }, [authors, filters]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
   const page = Math.min(filters.page, totalPages);
   const shown = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
-  const isFiltered = Boolean(filters.search || filters.role || filters.status);
+  const isFiltered = Boolean(filters.search || filters.role);
   const allShownSelected = shown.length > 0 && shown.every((item) => selected.has(item.id));
   const chosen = authors.filter((item) => selected.has(item.id));
 
@@ -192,8 +171,8 @@ export default function Authors({ authors, refresh, loading, error, wordpressAdm
   }
   function exportCsv(list: Author[]) {
     const cell = (value: string) => `"${value.replace(/"/g, '""')}"`;
-    const lines = [["Name", "Username", "Email", "Role", "Status", "Articles", "Registered"].map(cell).join(",")];
-    for (const item of list) lines.push([item.name, item.slug || "", item.email || "", roleLabel(roleOf(item)), activity ? (activity.active.has(item.id) ? "Active" : "Inactive") : "", item.articles === undefined ? "" : String(item.articles), item.registered_date ? item.registered_date.slice(0, 10) : ""].map(cell).join(","));
+    const lines = [["Name", "Username", "Email", "Role", "Articles", "Registered"].map(cell).join(",")];
+    for (const item of list) lines.push([item.name, item.slug || "", item.email || "", roleLabel(roleOf(item)), item.articles === undefined ? "" : String(item.articles), item.registered_date ? item.registered_date.slice(0, 10) : ""].map(cell).join(","));
     download("authors.csv", lines.join("\r\n"));
     setNotice(`Exported ${list.length.toLocaleString()} ${list.length === 1 ? "author" : "authors"}.`);
   }
@@ -288,10 +267,9 @@ export default function Authors({ authors, refresh, loading, error, wordpressAdm
       <section className={`${cardClass} @container`}>
         <div className="flex items-center justify-between gap-3"><CardTitle icon="users">Existing authors and editors</CardTitle><span className="shrink-0 text-sm text-slate-500">{authors.length.toLocaleString()} users</span></div>
         {error && <p role="alert" className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-        <div className="mt-4 grid gap-3 @md:grid-cols-3">
-          <label className="relative block @md:col-span-3"><span className="sr-only">Search authors</span><Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-500" /><input type="search" className={`${inputClass} pl-10 [&::-webkit-search-cancel-button]:hidden`} value={filters.search} onChange={(event) => apply({ search: event.target.value })} placeholder="Search authors by name or email…" /></label>
+        <div className="mt-4 grid gap-3 @md:grid-cols-2">
+          <label className="relative block @md:col-span-2"><span className="sr-only">Search authors</span><Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-500" /><input type="search" className={`${inputClass} pl-10 [&::-webkit-search-cancel-button]:hidden`} value={filters.search} onChange={(event) => apply({ search: event.target.value })} placeholder="Search authors by name or email…" /></label>
           <FilterSelect label="Filter by role" value={filters.role} onChange={(role) => apply({ role })} options={roleOptions} />
-          <FilterSelect label={activity ? "Filter by status" : "Filter by status (loading)"} value={filters.status} onChange={(status) => apply({ status })} options={statusOptions} />
           <FilterSelect label="Sort authors" value={filters.sort} onChange={(sort) => apply({ sort })} options={sortOptions} />
         </div>
 
@@ -307,17 +285,16 @@ export default function Authors({ authors, refresh, loading, error, wordpressAdm
         {notice && <p role="status" className="mt-3 rounded-xl bg-violet-50 px-3 py-2 text-sm text-violet-800">{notice}</p>}
 
         {shown.length
-          ? <ul className="divide-y divide-slate-100">{shown.map((item) => <li key={item.id} className="grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-x-3 py-3 @[38rem]:grid-cols-[auto_auto_minmax(0,1fr)_5.5rem_6.5rem_4.5rem_auto]">
+          ? <ul className="divide-y divide-slate-100">{shown.map((item) => <li key={item.id} className="grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-x-3 py-3 @[38rem]:grid-cols-[auto_auto_minmax(0,1fr)_5.5rem_6.5rem_auto]">
             <input type="checkbox" className={checkbox} aria-label={`Select ${item.name}`} checked={selected.has(item.id)} onChange={() => toggle(item.id)} />
             <Avatar src={item.avatar} className="h-10 w-10" />
             <div className="min-w-0">
               <p className="break-words text-sm font-semibold leading-snug text-[#12093a]">{item.name}</p>
               <p className="break-all text-xs text-slate-500">{item.slug || item.id}{item.email ? ` · ${item.email}` : ""}</p>
-              <div className="mt-1.5 flex flex-wrap items-center gap-2 @[38rem]:hidden"><RolePill author={item} /><StatusPill author={item} activity={activity} /><ArticleCount author={item} onOpen={onViewArticles} /></div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-2 @[38rem]:hidden"><RolePill author={item} /><ArticleCount author={item} onOpen={onViewArticles} /></div>
             </div>
             <span className="hidden @[38rem]:block"><ArticleCount author={item} onOpen={onViewArticles} /></span>
             <span className="hidden @[38rem]:block"><RolePill author={item} /></span>
-            <span className="hidden @[38rem]:block"><StatusPill author={item} activity={activity} /></span>
             <RowMenu title={item.name} entries={menuFor(item)} />
           </li>)}</ul>
           : <div className="mt-4 rounded-xl border border-dashed border-slate-200 px-4 py-10 text-center text-sm text-slate-500">{isFiltered ? "No authors match these filters." : "No authors found."}{isFiltered && <button type="button" onClick={() => setFilters(emptyFilters)} className="ml-2 font-semibold text-violet-700 hover:underline">Reset filters</button>}</div>}
@@ -332,7 +309,6 @@ export default function Authors({ authors, refresh, loading, error, wordpressAdm
             <button type="button" aria-label="Next page" disabled={page >= totalPages} onClick={() => setFilters((current) => ({ ...current, page: page + 1 }))} className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 disabled:opacity-40"><Icon name="chevronRight" className="h-4 w-4" strokeWidth={2} /></button>
           </nav>
         </div>
-        {activity && <p className="mt-3 text-[11px] text-slate-400">Active means the author published an article in the last {activity.days} days.</p>}
       </section>
     </div>
     <ConfirmDialog open={Boolean(deleting)} tone="danger"
