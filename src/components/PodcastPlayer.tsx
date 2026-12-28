@@ -382,7 +382,7 @@ export default function PodcastPlayer({ episodes, listHeight = 480, perPage = 20
           </div>
           <div className="min-w-0 flex-1">
             <p className="pill text-[10px] font-semibold uppercase tracking-widest text-purple-200">Podcast · Episode {idx + 1}</p>
-            <h3 className="mt-1 line-clamp-2 text-base font-extrabold leading-snug sm:text-xl">{ep.topic}</h3>
+            <h3 className="mt-1 text-base font-extrabold leading-snug sm:text-xl">{ep.topic}</h3>
             <p className="mt-1 truncate text-xs text-purple-200/80">{ep.speaker ? `${ep.speaker} · ` : ""}Islam Onlive · {episodes.length} episodes</p>
           </div>
         </div>

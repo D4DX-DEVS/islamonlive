@@ -282,7 +282,7 @@ async function Posts({ section }: { section: PostsSection }) {
                 <div className={`relative ${shape || SHAPE.tall} w-full overflow-hidden rounded-lg bg-zinc-100 shadow-sm ring-1 ring-inset ring-zinc-900/10 transition group-hover:shadow-md group-hover:ring-purple-300`}>
                   {img && <Image src={img.url} alt="" fill sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw" className="object-cover transition group-hover:scale-105" />}
                 </div>
-                <h3 className="mt-2 line-clamp-2 hidden text-sm font-bold leading-snug text-zinc-900 group-hover:text-purple-800 sm:block" dangerouslySetInnerHTML={{ __html: p.title.rendered }} />
+                <h3 className="mt-2 hidden text-sm font-bold leading-snug text-zinc-900 group-hover:text-purple-800 sm:block" dangerouslySetInnerHTML={{ __html: p.title.rendered }} />
                 <time data-meta="date" className="mt-1 hidden text-xs text-zinc-500 sm:block">{formatDate(p.date)}</time>
               </Link>
             );

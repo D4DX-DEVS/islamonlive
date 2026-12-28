@@ -54,8 +54,10 @@ export default function WatchPanel({ videos }: { videos: YTVideo[] }) {
         </div>
         <h3 className="mt-3 line-clamp-2 text-sm font-bold text-white xl:text-base">{main.title}</h3>
       </div>
-      {/* ponytail: flex-1 rows stretch to match the player height — no bottom gap */}
-      <div className="flex h-full flex-col gap-3">
+      {/* beside the player (xl) the list is laid over its cell, so the player and its
+          title alone set the height and the rows share it: both sides end level */}
+      <div className="relative">
+      <div className="flex flex-col gap-3 xl:absolute xl:inset-0 xl:gap-2">
         <p className="border-b border-zinc-700 pb-2 text-xs font-semibold uppercase tracking-wide text-zinc-400">
           Our Videos <span className="text-zinc-500">· {videos.length} videos</span>
         </p>
@@ -68,14 +70,15 @@ export default function WatchPanel({ videos }: { videos: YTVideo[] }) {
               setPlaying(true);
             }}
             // stacked layouts show only the first 2 suggestions
-            className={`group min-h-0 flex-1 items-center gap-3 rounded-lg p-2 text-left transition hover:bg-purple-900/50 ${n >= 2 ? "hidden xl:flex" : "flex"}`}
+            className={`group min-h-0 flex-1 items-center gap-3 rounded-lg p-2 text-left xl:py-1 transition hover:bg-purple-900/50 ${n >= 2 ? "hidden xl:flex" : "flex"}`}
           >
-            <div className="relative aspect-video w-32 shrink-0 self-stretch overflow-hidden rounded-lg bg-zinc-800 sm:w-36">
+            <div className="relative aspect-video w-32 shrink-0 self-stretch overflow-hidden rounded-lg bg-zinc-800 sm:w-36 xl:aspect-auto xl:w-28">
               <Image src={v.thumbnail} alt="" fill sizes="144px" className="object-cover transition duration-500 group-hover:scale-105" unoptimized />
             </div>
-            <p className="line-clamp-3 text-sm font-medium text-zinc-200 group-hover:text-purple-300">{v.title}</p>
+            <p className="line-clamp-2 text-sm font-medium text-zinc-200 group-hover:text-purple-300">{v.title}</p>
           </button>
         ))}
+      </div>
       </div>
     </div>
   );

@@ -182,7 +182,7 @@ export default function FeatureSplitSection({ title, tabs, rows = 4, linkLabel =
                       <span data-meta="category" className={`pill inline-flex w-fit items-center rounded-full px-3 py-1 text-xs font-semibold ${chipClass(p.category, labels)}`}>{p.category}</span>
                     )}
                     <h3
-                      className="line-clamp-3 text-sm font-bold leading-snug text-zinc-900 [overflow-wrap:anywhere] group-hover:text-purple-800 sm:line-clamp-2 sm:text-base"
+                      className="text-sm font-bold leading-snug text-zinc-900 [overflow-wrap:anywhere] group-hover:text-purple-800 sm:text-base"
                       dangerouslySetInnerHTML={{ __html: p.title }}
                     />
                     <Meta item={p} />

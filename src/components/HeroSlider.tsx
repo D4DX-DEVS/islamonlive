@@ -65,8 +65,14 @@ export default function HeroSlider({ slides }: { slides: Slide[] }) {
     // min-w-0: the card's headline is in normal flow now, and grid items default
     // to min-width:auto — one long Malayalam word would widen the whole row
     <div className="relative min-w-0">
+      {/* holds the picture's usual height in the flow; the picture itself is laid over it */}
+      <div aria-hidden className="aspect-[16/10] w-full sm:aspect-[887/400]" />
+      {/* Headlines are shown in full, so the tallest card can be any height. The
+          picture then grows to end 8.5rem above the row's bottom edge: every card
+          hangs from that edge and is taller than 8.5rem, so a one-line headline
+          still overlaps the picture. Up to three lines the ratio alone decides. */}
       <div
-        className="relative aspect-[16/10] w-full overflow-hidden [touch-action:pan-y] select-none sm:aspect-[887/400]"
+        className="absolute inset-x-0 top-0 aspect-[16/10] min-h-[calc(100%-8.5rem)] w-full overflow-hidden [touch-action:pan-y] select-none sm:aspect-[887/400]"
         onPointerDown={onDown}
         onPointerUp={onUp}
         onPointerCancel={() => { drag.current = null; }}
@@ -86,20 +92,6 @@ export default function HeroSlider({ slides }: { slides: Slide[] }) {
             />
           )
         ))}
-        {/* dots sit centred in the strip of image the card leaves uncovered */}
-        {slides.length > 1 && (
-          <span className="absolute inset-x-0 bottom-24 flex justify-center gap-2 sm:bottom-[34%]">
-            {slides.map((_, n) => (
-              <button
-                key={n}
-                type="button"
-                aria-label={`Slide ${n + 1}`}
-                onClick={() => go(n)}
-                className={`h-2.5 w-2.5 rounded-full transition ${n === i ? "bg-white" : "bg-white/50 hover:bg-white/80"}`}
-              />
-            ))}
-          </span>
-        )}
       </div>
 
       {/* the card: 81% of the image's width, inset 9.6% from its left edge, and
@@ -115,6 +107,21 @@ export default function HeroSlider({ slides }: { slides: Slide[] }) {
           The waiting cards use `invisible`, not `opacity-0`: visibility:hidden
           still reserves the height but drops them from the a11y tree. */}
       <div className="relative z-10 mx-4 -mt-20 grid items-end sm:mx-0 sm:-mt-[14%] sm:ml-[9.6%] sm:w-[81%]">
+        {/* dots sit in the strip of picture just above the tallest card, so they
+            stay put, and stay uncovered, whatever the headlines' length */}
+        {slides.length > 1 && (
+          <span className="absolute inset-x-0 -top-7 flex justify-center gap-2">
+            {slides.map((_, n) => (
+              <button
+                key={n}
+                type="button"
+                aria-label={`Slide ${n + 1}`}
+                onClick={() => go(n)}
+                className={`h-2.5 w-2.5 rounded-full transition ${n === i ? "bg-white" : "bg-white/50 hover:bg-white/80"}`}
+              />
+            ))}
+          </span>
+        )}
         {slides.map((s, n) => {
           const live = n === i;
           // only the slide on screen is a heading (h2 — the page's h1 is the site's
@@ -146,7 +153,7 @@ export default function HeroSlider({ slides }: { slides: Slide[] }) {
                      a different font than the live h2 — the same headline wrapped to a
                      different number of lines the moment a slide went live, which resized the
                      stack and, with it, the whole hero row and the side cards beside it. */
-                  className="mt-3 line-clamp-3 font-display [overflow-wrap:anywhere] text-xl font-semibold leading-snug text-black transition-colors group-hover:text-[#31094C] sm:text-2xl lg:text-[34px] lg:leading-tight"
+                  className="mt-3 font-display [overflow-wrap:anywhere] text-xl font-semibold leading-snug text-black transition-colors group-hover:text-[#31094C] sm:text-2xl lg:text-[34px] lg:leading-tight"
                   dangerouslySetInnerHTML={{ __html: s.title }}
                 />
               </Link>

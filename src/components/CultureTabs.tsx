@@ -35,7 +35,7 @@ export default function CultureTabs({ title, tabs }: { title: string; tabs: Tab[
                 <OverlayCard item={first} className="aspect-[16/10]" />
               ) : (
                 <>
-                  <OverlayCard item={first} className="hidden aspect-[16/10] sm:block" />
+                  <OverlayCard item={first} className="hidden aspect-[16/10] sm:flex" />
                   <div className="sm:hidden">
                     <ListRow item={first} />
                   </div>

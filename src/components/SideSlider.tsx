@@ -21,8 +21,8 @@ export default function SideSlider({ slides, interval = 6000, className = "" }: 
   const s = slides[i];
 
   return (
-    <div className={`group relative overflow-hidden rounded-[20px] bg-zinc-900 ${className}`}>
-      <Link href={s.href} className="relative block h-full">
+    <div className={`group relative flex flex-col overflow-clip rounded-[20px] bg-zinc-900 ${className}`}>
+      <Link href={s.href} className="relative flex flex-1 flex-col justify-end">
         {/* all frames stay mounted so the crossfade never flashes grey */}
         {slides.map((sl, n) => (
           sl.img && (
@@ -38,12 +38,13 @@ export default function SideSlider({ slides, interval = 6000, className = "" }: 
           )
         ))}
         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
-        {/* right padding clears the advance disc so long titles never run under it */}
-        <div className="absolute inset-x-0 bottom-0 p-5 pr-16">
+        {/* in the flow, with its own fade: a long title makes the card taller instead
+            of being cut. Right padding clears the advance disc */}
+        <div className="relative bg-gradient-to-t from-black/70 via-black/45 to-transparent p-5 pr-16 pt-10">
           {s.category && (
             <span data-meta="category" className="pill mb-2 inline-flex items-center justify-center bg-[var(--accent-chip,#693FE2)] px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-white">{s.category}</span>
           )}
-          <h3 className="line-clamp-2 text-base font-bold leading-snug text-white lg:text-lg" dangerouslySetInnerHTML={{ __html: s.title }} />
+          <h3 className="text-base font-bold leading-snug text-white [overflow-wrap:anywhere] lg:text-lg" dangerouslySetInnerHTML={{ __html: s.title }} />
           <Byline className="mt-1.5" light name={s.author} avatar={s.authorAvatar} date={s.date} />
         </div>
       </Link>
