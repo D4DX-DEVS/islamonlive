@@ -369,7 +369,7 @@ export default async function PostPage({ params }: { params: Params }) {
             ) : (
               <p className="text-lg font-bold text-zinc-800 [overflow-wrap:anywhere]">{a.name}</p>
             )}
-            {a.bio && <p className="mt-1 line-clamp-3 text-sm leading-relaxed text-zinc-600">{a.bio}</p>}
+            {a.bio && <p className="mt-1 text-sm leading-relaxed text-zinc-600 [overflow-wrap:anywhere]">{a.bio}</p>}
             {a.slug && (
               <Link href={`/author/${a.slug}/`} className="pill mt-2 inline-block rounded bg-purple-800 px-4 py-2 text-xs font-semibold text-white hover:bg-purple-700">
                 View Other Articles
