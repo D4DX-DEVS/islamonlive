@@ -326,7 +326,7 @@ const nextConfig: NextConfig = {
            but the edge must not retain an error response or serve a stale HTML
            copy after on-demand revalidation. Static assets, uploads, feeds and
            API handlers use their own rules below or the headers they return. */
-        source: "/:path((?!_next/|wp-content/|wp-includes/|api/|feed(?:/|$)|comments/feed).*)",
+        source: "/:path((?!_next/|wp-content/|wp-includes/|share-image/|api/|feed(?:/|$)|comments/feed).*)",
         headers: [{ key: "CDN-Cache-Control", value: "no-store" }],
       },
       /* The admin, its API and the homepage preview are for signed-in staff:

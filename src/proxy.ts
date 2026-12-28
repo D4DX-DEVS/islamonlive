@@ -155,4 +155,4 @@ export default async function proxy(request: NextRequest): Promise<NextResponse>
 
    /api/admin is matched separately, and only for the cross-site check above —
    never the host redirect. */
-export const config = { matcher: ["/((?!_next/|api/|wp-content/|wp-includes/).*)", "/api/admin/:path*"] };
+export const config = { matcher: ["/((?!_next/|api/|share-image/|wp-content/|wp-includes/).*)", "/api/admin/:path*"] };

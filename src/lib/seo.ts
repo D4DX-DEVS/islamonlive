@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { SITE_URL, siteUrl } from "@/lib/env";
 import { ORG_NAME, organizationDetails, searchAction, SITE_DESCRIPTION, SITE_NAME } from "@/lib/schema";
+import { shareImage } from "@/lib/share-image";
 import { isInternalUrl, rewriteUrl, toSiteUrl } from "@/lib/urls";
 
 /* Yoast already computed every tag this site used to serve, and the REST API
@@ -246,14 +247,14 @@ export function seoMetadata(y: YoastHead | undefined, fb: SeoFallback): Metadata
   const ogDescription = usable(y?.og_description) ? plain(y.og_description) : description;
 
   const images = y?.og_image?.length
-    ? y.og_image.map((img) => ({
+    ? y.og_image.map((img) => shareImage({
         url: rewriteUrl(img.url, true),
         width: img.width,
         height: img.height,
         type: img.type,
       }))
     : fb.image
-      ? [{ url: rewriteUrl(fb.image, true) }]
+      ? [shareImage({ url: rewriteUrl(fb.image, true) })]
       : // thousands of the older posts have no featured image, and Yoast has no
         // site-wide default configured — without this a share of one of them
         // renders as a bare link. The 512px icon clears every platform's
